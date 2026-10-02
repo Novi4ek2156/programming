@@ -1,29 +1,20 @@
 #include <iostream>
 #include <string>
-#include <fstream>
-#define N 4000
+#include <fstream> // ./merge | iconv -f CP866 -t UTF-8
+#include <cstring>
 
 using namespace std;
 
-#pragma pack(push, 1)
 struct FileEmployee {
-    char fio[30];         // ФИО
-    char position[22];    // первые 2 байта служебные (не текст), текст должности в оставшихся 20
-    short tabNumber;      // табельный номер (в тестовой базе не содержит валидных значений)
-    char birthDate[10];   // дата в формате "ДД-ММ-ГГ"
-};
-#pragma pack(pop)
-
-struct Employee {
-    string fio;
-    string tabNumber;
-    string position;
-    string birthDate;
+    char fio[30];
+    short int tabNumber;
+    char position[22];
+    char birthDate[10]; 
 };
 
 struct Node {
     Node* next;
-    Employee data;
+    FileEmployee data;
 };
 
 struct Queue {
@@ -36,7 +27,7 @@ void initQueue(Queue* q) {
     q->tail = nullptr;
 }
 
-void pushQueue(Queue* q, Employee data) {
+void pushQueue(Queue* q, FileEmployee data) {
     Node* newNode = new Node();
     newNode->data = data;
     newNode->next = nullptr;
@@ -48,31 +39,6 @@ void pushQueue(Queue* q, Employee data) {
         q->tail->next = newNode;
         q->tail = newNode;
     }
-}
-
-// Обрезка пробелов/нулей по краям поля
-string trimField(const char* source, size_t size) {
-    size_t start = 0, end = size;
-    while (start < end && (unsigned char)source[start] <= 0x20) start++;
-    while (end > start && ((unsigned char)source[end - 1] <= 0x20)) end--;
-    return string(source + start, end - start);
-}
-
-string trimPositionField(const char* source, size_t size) {
-    const size_t skip = 2;
-    if (size <= skip) return "";
-    return trimField(source + skip, size - skip);
-}
-
-string formatBirthDate(const string& rawDate) {
-    if (rawDate.length() < 8 || rawDate[2] != '-' || rawDate[5] != '-') {
-        return rawDate;
-    }
-    string dd = rawDate.substr(0, 2);
-    string mm = rawDate.substr(3, 2);
-    string yy = rawDate.substr(6, 2);
-    string yearPrefix = (stoi(yy) > 26) ? "19" : "20";
-    return dd + "." + mm + "." + yearPrefix + yy;
 }
 
 int fillQueueFromBinary(Queue* q) {
@@ -87,14 +53,7 @@ int fillQueueFromBinary(Queue* q) {
     int validRecords = 0;
 
     while (file.read(reinterpret_cast<char*>(&rawData), sizeof(FileEmployee))) {
-        Employee emp;
-        emp.fio = trimField(rawData.fio, sizeof(rawData.fio));
-        emp.position = trimPositionField(rawData.position, sizeof(rawData.position));
-        emp.birthDate = formatBirthDate(trimField(rawData.birthDate, sizeof(rawData.birthDate)));
-
-        emp.tabNumber = to_string(rawData.tabNumber);
-
-        pushQueue(q, emp);
+        pushQueue(q, rawData);
         validRecords++;
     }
 
@@ -116,12 +75,13 @@ int getSize(Queue* q) {
 void printQueue(Queue* q, int limit) {
     Node* current = q->head;
     int i = 0;
+    cout << "\xAD\xAE\xAC\xA5\xE0             \x94\x88\x8E         \x92\xA0\xA1\x2E\x20\xAD\xAE\xAC\xA5\xE0         \x84\xAE\xAB\xA6\xAD\xAE\xE1\xE2\xEC      \x84\xA0\xE2\xA0\x20\xE0\xAE\xA6\xAB\xA5\xAD\xA8\xEF  " << endl;
     while (current != nullptr && i < limit) {
-        cout << "=============================" << endl;
-        cout << "\x94\x88\x8E\x3A\x20 " << current->data.fio << endl;
-        cout << "\x92\xA0\xA1\x2E\x20\xAD\xAE\xAC\xA5\xE0\x3A\x20 " << current->data.tabNumber << endl;
-        cout << "\x84\xAE\xAB\xA6\xAD\xAE\xE1\xE2\xEC\x3A\x20 " << current->data.position << endl;
-        cout << "\x84\xA0\xE2\xA0\x20\xE0\xAE\xA6\xAB\xA5\xAD\xA8\xEF\x3A\x20 " << current->data.birthDate << endl;
+        cout << i << "      ";
+        cout << current->data.fio << "   ";
+        cout << current->data.tabNumber << "    ";
+        cout << current->data.position << "      ";
+        cout << current->data.birthDate << endl;
         current = current->next;
         i++;
     }
@@ -131,12 +91,12 @@ bool isEmpty(Queue* q) {
     return q->head == nullptr;
 }
 
-Employee dequeue(Queue* q) {
+FileEmployee dequeue(Queue* q) {
     if (isEmpty(q)) {
-        return Employee{};
+        return FileEmployee{};
     }
     Node* temp = q->head;
-    Employee data = temp->data;
+    FileEmployee data = temp->data;
     q->head = q->head->next;
     if (q->head == nullptr) {
         q->tail = nullptr;
@@ -145,122 +105,98 @@ Employee dequeue(Queue* q) {
     return data;
 }
 
-void Split(Queue* q, Queue* first, Queue* sec) {
-    int n = getSize(q);
-    if (n == 0) return;
-
-    int half = n / 2;
-    Node* curr = q->head;
-
-    first->head = curr;
-    for (int i = 0; i < half - 1 && curr != nullptr; i++) {
-        curr = curr->next;
+void Split(Queue* S, Node*& a, Node*& b, int& n) {
+    Node* k;
+    Node* p;
+    a = S->head;
+    b = S->head->next;
+    n = 1;
+    k = a;
+    p = b;
+    while (p != nullptr) {
+        n = n + 1;
+        k->next = p->next;
+        k = p;
+        p = p->next;
     }
-
-    if (curr != nullptr) {
-        first->tail = curr;
-        sec->head = curr->next;
-        curr->next = nullptr;
-    }
-
-    if (sec->head != nullptr) {
-        Node* p = sec->head;
-        while (p->next != nullptr) {
-            p = p->next;
-        }
-        sec->tail = p;
-    } else {
-        sec->tail = nullptr;
-    }
-
-    q->head = nullptr;
-    q->tail = nullptr;
 }
 
-bool lessThan(const Employee& a, const Employee& b) {
-    int numA = stoi(a.tabNumber);
-    int numB = stoi(b.tabNumber);
-    if (numA != numB) {
-        return numA < numB;
+void moveNode(Node*& src, Queue* dst) {
+    Node* t = src;
+    src = src->next;
+    t->next = nullptr;
+    if (dst->head == nullptr) {
+        dst->head = t;
     }
-    return a.fio < b.fio;
+    else {
+        dst->tail->next = t;
+    }
+    dst->tail = t;
 }
 
-Queue* Merge(Queue* first, Queue* sec) {
-    Queue* result = new Queue();
-    initQueue(result);
-
-    Node* f = first->head;
-    Node* s = sec->head;
-
-    while (f != nullptr && s != nullptr) {
-        Node* moveNode = nullptr;
-        if (lessThan(f->data, s->data)) {
-            moveNode = f;
-            f = f->next;
-        } else {
-            moveNode = s;
-            s = s->next;
-        }
-
-        moveNode->next = nullptr;
-        if (result->head == nullptr) {
-            result->head = moveNode;
-            result->tail = moveNode;
-        } else {
-            result->tail->next = moveNode;
-            result->tail = moveNode;
-        }
-    }
-
-    while (f != nullptr) {
-        Node* nextNode = f->next;
-        f->next = nullptr;
-        if (result->head == nullptr) {
-            result->head = f;
-            result->tail = f;
-        } else {
-            result->tail->next = f;
-            result->tail = f;
-        }
-        f = nextNode;
-    }
-
-    while (s != nullptr) {
-        Node* nextNode = s->next;
-        s->next = nullptr;
-        if (result->head == nullptr) {
-            result->head = s;
-            result->tail = s;
-        } else {
-            result->tail->next = s;
-            result->tail = s;
-        }
-        s = nextNode;
-    }
-
-    return result;
+bool lessOrEqual(Node* x, Node* y) {
+    if (x->data.tabNumber != y->data.tabNumber)
+        return x->data.tabNumber < y->data.tabNumber;
+    return strncmp(x->data.fio, y->data.fio, sizeof(x->data.fio)) <= 0;
 }
+ 
+void Merge(Node*& a, int q, Node*& b, int r, Queue* c) {
+    while (q != 0 && r != 0) {
+        if (lessOrEqual(a, b)) {
+            moveNode(a, c);
+            q = q - 1;
+        } else {
+            moveNode(b, c);
+            r = r - 1;
+        }
+    }
+    while (q > 0) {
+        q = q - 1;
+        moveNode(a, c);
+    }
+    while (r > 0) {
+        r = r - 1;
+        moveNode(b, c);
+    }
+}
+ 
+void Merge_sort(Queue* S) {
+    if (S->head == nullptr || S->head->next == nullptr) {
+        return;
+    }
 
-void Merge_sort(Queue* q) {
-    int size = getSize(q);
-    if (size <= 1) return;
-
-    Queue first, sec;
-    initQueue(&first);
-    initQueue(&sec);
-
-    Split(q, &first, &sec);
-
-    Merge_sort(&first);
-    Merge_sort(&sec);
-
-    Queue* merged = Merge(&first, &sec);
-
-    q->head = merged->head;
-    q->tail = merged->tail;
-
-    delete merged;
+    Node* a;    
+    Node* b;    
+    Queue c[2];   
+    int n;        // количество элементов в S
+    int p;        // предполагаемый размер серии
+    int q;        // фактический размер серии в списке a
+    int r;        // фактический размер серии в списке b
+    int m;        // текущее количество элементов в списках a и b
+    int i;        // номер активной очереди
+ 
+    Split(S, a, b, n);
+    p = 1;
+    while (p < n) {
+        initQueue(&c[0]);
+        initQueue(&c[1]);
+        i = 0;
+        m = n;
+        while (m > 0) {
+            if (m >= p) q = p; else q = m;
+            m = m - q;
+            if (m >= p) r = p; else r = m;
+            m = m - r;
+            Merge(a, q, b, r, &c[i]);
+            i = 1 - i;
+        }
+        a = c[0].head;
+        b = c[1].head;
+        p = 2 * p;
+    }
+    c[0].tail->next = nullptr;
+    S->head = c[0].head;
+    S->tail = c[0].tail;
 }
 
 void clearQueue(Queue* q) {
@@ -270,8 +206,6 @@ void clearQueue(Queue* q) {
 }
 
 int main() {
-    setlocale(LC_ALL, "en_US.UTF-8");
-
     Queue employeeQueue;
     initQueue(&employeeQueue);
 
@@ -285,7 +219,19 @@ int main() {
     printQueue(&employeeQueue, 20);
     cout << endl << "\x8F\xAE\xE1\xAB\xA5\x20\xE1\xAE\xE0\xE2\xA8\xE0\xAE\xA2\xAA\xA8\x20\x28\xAF\xA5\xE0\xA2\xEB\xA5\x20\x32\x30\x20\xA7\xA0\xAF\xA8\xE1\xA5\xA9\x29\x3A" << endl;
     Merge_sort(&employeeQueue);
+    char read = ' ';
+    int counter = 20;
     printQueue(&employeeQueue, 20);
+    while(read != 'q' && counter != getSize(&employeeQueue)) {
+        cin >> read;
+        if (read == 'n') {
+            counter+=20;
+            printQueue(&employeeQueue, counter);
+        }
+        else {
+            break;
+        }
+    }
     clearQueue(&employeeQueue);
     return 0;
 }

@@ -26,6 +26,25 @@ void Obhod_slevo_napravo(Vertex* root) {
     }
 }
 
+
+void Search(int x, Vertex* root) {
+    while (root != nullptr) {
+        if (x == root->data) {
+            cout << "Найден" << endl;
+            break;
+        }
+        else if (x > root->data){
+            root = root->right;            
+        }
+        else {
+            root = root->left;
+        }
+    }
+    if (root == nullptr) {
+        cout << "Не найден" << endl;
+    }
+}
+
 int Size(Vertex* root) {
     if(root == nullptr) {
         return 0;
@@ -111,4 +130,9 @@ int main() {
     printf("Средняя высота: %0.2f\n", (float)SumLen(root4, 1) / (float)Size(root4));
     cout << endl << "Высота дерева: " << Height(root5) << endl << "Контрольная сумма: " << Sum(root5) << endl << "Размер: " << Size(root5) << endl;
     printf("Средняя высота: %0.2f\n", (float)SumLen(root5, 1) / (float)Size(root5));
+    int x;
+    Obhod_slevo_napravo(root);
+    cout << endl << "Введите x: ";
+    cin >> x;
+    Search(x, root);
 }
