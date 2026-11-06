@@ -16,7 +16,7 @@ void fillMassive(int a[], int n) {
         
         while (!flag) {
             flag = true;
-            num = i + rand() % 10000;
+            num = i + rand() % 100;
             for (int j = 0; j < i; j++) {
                 if (a[j] == num) {
                     flag = false; 
@@ -45,14 +45,14 @@ void recursiv_add_SDP(int data, Vertex*& root) {
         cout << "Вершина " << data << " уже есть в дереве" << endl;
     }
 }
-//переделать
+
 void delete_SDP(int x, Vertex*& root) {
     Vertex** p = &root;
 
     while(*p != nullptr) {
         if (x < (*p)->data) p = &((*p)->left);
         else if (x > (*p)->data) p = &((*p)->right);
-        else break; // данные уже есть в дереве
+        else break;
     }
     if (*p != nullptr) {
         Vertex* q = *p;
