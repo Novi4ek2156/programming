@@ -1,7 +1,8 @@
 #include <iostream> // B-2 C-1 S-3 D-4 E-3
 #include <string>
-#include <fstream> // ./merge | iconv -f CP866 -t UTF-8
+#include <fstream> // ./merge | python3 cp866_output.py
 #include <cstring>
+#include <algorithm> 
 
 using namespace std;
 
@@ -21,6 +22,14 @@ struct Queue {
     Node* head;
     Node* tail;
 };
+
+typedef struct Vertex {
+    FileEmployee data;
+    int weight;
+    Vertex* left;
+    Vertex* identical;
+    Vertex* right; 
+} Vertex;
 
 void initQueue(Queue* q) {
     q->head = nullptr;
@@ -74,7 +83,7 @@ int getSize(Queue* q) {
 
 void printQueue(Queue* q, int limit) {
     Node* current = q->head;
-    int i = 0;
+    int i = 1;
     cout << "\xAD\xAE\xAC\xA5\xE0             \x94\x88\x8E         \x92\xA0\xA1\x2E\x20\xAD\xAE\xAC\xA5\xE0         \x84\xAE\xAB\xA6\xAD\xAE\xE1\xE2\xEC      \x84\xA0\xE2\xA0\x20\xE0\xAE\xA6\xAB\xA5\xAD\xA8\xEF  " << endl;
     while (current != nullptr && i <= limit) {
         cout << i << "      ";
@@ -236,7 +245,7 @@ void printFound(Node* idx, int size, short int key) {
     }
     while (pos <= size && idx[pos].data.tabNumber == key) {
         FileEmployee& e = idx[pos].next->data;
-        cout << pos << "      " << e.fio << "   " << e.tabNumber << "    "
+        cout << pos+1 << "      " << e.fio << "   " << e.tabNumber << "    "
              << e.position << "      " << e.birthDate << endl;
         pos++;
     }
@@ -248,9 +257,119 @@ void clearQueue(Queue* q) {
     }
 }
 
+bool compareA2(const Vertex& a, const Vertex& b) {
+    return strncmp(a.data.birthDate, b.data.birthDate, 10) < 0;
+}
+
+void Search(string x, Vertex* root) {
+    if (x.size() < sizeof(FileEmployee::birthDate) - 1)
+        x.resize(sizeof(FileEmployee::birthDate) - 1, ' ');
+
+    while (root != nullptr) {
+        int cmp = strncmp(x.c_str(), root->data.birthDate, sizeof(root->data.birthDate));
+
+        if (cmp == 0) {
+            int count = 0;
+
+            Vertex* p = root;
+
+            while (p != nullptr) {
+                cout << p->data.fio << " "
+                     << p->data.position << " "
+                     << p->data.tabNumber << " "
+                     << p->data.birthDate << endl;
+
+                count++;
+                p = p->identical;
+            }
+
+            cout << "\x82\xE1\xA5\xA3\xAE\x20\xAD\xA0\xA9\xA4\xA5\xAD\xAE\x3A\x20" << count << endl;
+            return;
+        }
+
+        if (cmp < 0) {
+            root = root->left;
+        }
+        else {
+            root = root->right;
+        }
+    }
+
+    cout << "\x8D\xA5\x20\xAD\xA0\xA9\xA4\xA5\xAD\xAE" << endl;
+}
+
+void Obhod_slevo_napravo(int& pos,Vertex* p) {
+    if (p != nullptr) {
+        Obhod_slevo_napravo(pos,p->left);
+        Obhod_slevo_napravo(pos, p->identical);
+        pos++;
+        cout << pos << " " << p->data.fio << "   " << p->data.tabNumber << "    "
+            << p->data.position << "      " << p->data.birthDate 
+        << endl;
+        
+        Obhod_slevo_napravo(pos,p->right);
+    }
+}
+
+void A2(Vertex*& root, int left, int right, Vertex a[]) {
+    if (left > right) {
+        root = nullptr;
+        return;
+    }
+
+    int wes = 0;
+
+    for (int i = left; i <= right; i++) {
+        wes += a[i].weight;
+    }
+
+    int sum = 0;
+    int j = left;
+
+    for (int i = left; i <= right; i++) {
+        sum += a[i].weight;
+
+        if (sum >= wes / 2) {
+            j = i;
+            break;
+        }
+    }
+
+    int L = j;
+    int R = j;
+
+    while (L > left && strncmp(a[L - 1].data.birthDate, a[j].data.birthDate,
+                   sizeof(a[j].data.birthDate)) == 0) {
+        L--;
+    }
+
+    while (R < right && strncmp(a[R + 1].data.birthDate, a[j].data.birthDate,
+                   sizeof(a[j].data.birthDate)) == 0) {
+        R++;
+    }
+
+    root = new Vertex{};
+    root->data = a[L].data;
+    root->weight = a[L].weight;
+
+    Vertex* p = root;
+
+    for (int i = L + 1; i <= R; i++) {
+        p->identical = new Vertex{};
+        p = p->identical;
+
+        p->data = a[i].data;
+        p->weight = a[i].weight;
+    }
+
+    A2(root->left, left, L - 1, a);
+    A2(root->right, R + 1, right, a);
+}
+
 int main() {
     Queue employeeQueue;
     initQueue(&employeeQueue);
+    Vertex* root = nullptr;
     string cmd;
     int count = fillQueueFromBinary(&employeeQueue);
     if (count == 0) {
@@ -262,12 +381,14 @@ int main() {
         << "\x82\xEB\xAF\xAE\xAB\xAD\xA8\xE2\xEC\x20\xE1\xAE\xE0\xE2\xA8\xE0\xAE\xA2\xAA\xE3\x20\x2D\x20\x73\x6F\x72\x74\n"
         << "\x82\xEB\xA2\xA5\xE1\xE2\xA8\x20\xA2\xE1\xEE\x20\xA1\xA0\xA7\xE3\x20\x2D\x20\x76\x69\x65\x77\x5F\x61\x6C\x6C\n"
         << "\x82\xEB\xA2\xA5\xE1\xE2\xA8\x20\xE7\xA0\xE1\xE2\xEC\x20\xA7\xA0\xAF\xA8\xE1\xA5\xA9\x20\xA8\xA7\x20\xA1\xA0\xA7\xEB\x20\x2D\x20\x76\x69\x65\x77\x5F\x73\x74\x72\n"
+        << "\x82\xEB\xA2\xA5\xE1\xE2\xA8\x20\xA4\xA5\xE0\xA5\xA2\xAE\x20\x2D\x20\x74\x72\x65\x65\n"
         << "\x81\xA8\xAD\xA0\xE0\xAD\xEB\xA9\x20\xAF\xAE\xA8\xE1\xAA\x20\x2D\x20\x62\x69\x6E\x5F\x73\x65\x61\x72\x63\x68\x20\n"
+        << "\x8F\xAE\xA8\xE1\xAA\x20\xAF\xAE\x20\xA4\xA0\xE2\xA5\x20\xE0\xAE\xA6\xA4\xA5\xAD\xA8\xEF\x20\xA2\x20\xA4\xA5\xE0\xA5\xA2\xA5\x20\x2D\x20\x73\x65\x61\x72\x63\x68\x5F\x74\x72\x65\x65\n"
         << "\x82\xEB\xA9\xE2\xA8\x20\x2D\x20\x65\x78\x69\x74"
         <<endl;
     while (true) {
         cout << ">";
-        cin >> cmd;
+        if (!(cin >> cmd)) break;
         if (cmd == "exit") {
             clearQueue(&employeeQueue);
             break;
@@ -294,12 +415,38 @@ int main() {
                 }
             }
         }
-        else if (cmd == "binary_search") {
+        else if (cmd == "bin_search") {
             int idxSize = 0;
             Node* index = buildIndex(&employeeQueue,idxSize);
             short int key;
+            cout << ">>";
             cin >> key;
             printFound(index, idxSize, key);
+        }
+        else if (cmd == "tree") {
+            Vertex mass[4000] = {0};
+            Node* p = employeeQueue.head;
+
+            for (int i = 0; i < 4000; i++) {
+                mass[i].data = p->data;
+                mass[i].weight = 1;
+                mass[i].left = nullptr;
+                mass[i].right = nullptr;
+
+                p = p->next;
+            }
+
+            sort(mass, mass + 4000, compareA2);
+            A2(root, 0, 4000 - 1, mass);
+            int pos =0;
+            Obhod_slevo_napravo(pos,root);
+            cout << endl;
+        }
+        else if (cmd == "search_tree") {
+            string x;
+            cout << ">>";
+            getline(cin >> ws, x);
+            Search(x, root);
         }
     }
     return 0;
